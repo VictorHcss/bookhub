@@ -1,0 +1,140 @@
+/* ==========================================================
+   BookHub — Design System
+   Paleta e tipografia próprias, construídas sobre o Bootstrap.
+   ========================================================== */
+
+:root {
+    --bh-primary: #3a4f8a;      /* azul índigo — cor de marca */
+    --bh-primary-dark: #2b3c6b;
+    --bh-accent: #d98e3f;       /* âmbar — remete a "livro antigo" */
+    --bh-success: #2e9e6f;
+    --bh-danger: #c0463c;
+    --bh-bg: #f5f3ef;           /* bege claro, mais quente que o cinza padrão do Bootstrap */
+    --bh-surface: #ffffff;
+    --bh-text: #2c2c2c;
+    --bh-text-muted: #6b6b6b;
+    --bh-border-radius: 10px;
+    --bh-shadow: 0 2px 10px rgba(43, 41, 34, 0.08);
+    --bh-font: 'Segoe UI', system-ui, -apple-system, sans-serif;
+}
+
+body {
+    background-color: var(--bh-bg);
+    color: var(--bh-text);
+    font-family: var(--bh-font);
+}
+
+/* ---------- Navbar ---------- */
+.bh-navbar {
+    background-color: var(--bh-primary-dark);
+}
+
+.bh-navbar .navbar-brand {
+    font-weight: 700;
+    letter-spacing: 0.3px;
+}
+
+.bh-navbar .navbar-brand span {
+    color: var(--bh-accent);
+}
+
+/* ---------- Sidebar ---------- */
+.bh-sidebar {
+    background-color: var(--bh-surface);
+    border-radius: var(--bh-border-radius);
+    box-shadow: var(--bh-shadow);
+    padding: 1rem 0;
+}
+
+.bh-sidebar .nav-link {
+    color: var(--bh-text);
+    border-radius: 8px;
+    padding: 0.65rem 1rem;
+    margin: 0.15rem 0.6rem;
+    font-weight: 500;
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+}
+
+.bh-sidebar .nav-link:hover {
+    background-color: rgba(58, 79, 138, 0.08);
+    color: var(--bh-primary);
+}
+
+.bh-sidebar .nav-link.active {
+    background-color: var(--bh-primary);
+    color: #fff;
+}
+
+/* ---------- Cards ---------- */
+.bh-card {
+    background-color: var(--bh-surface);
+    border: none;
+    border-radius: var(--bh-border-radius);
+    box-shadow: var(--bh-shadow);
+}
+
+.bh-card-counter {
+    border-left: 4px solid var(--bh-primary);
+}
+
+.bh-card-counter.accent { border-left-color: var(--bh-accent); }
+.bh-card-counter.success { border-left-color: var(--bh-success); }
+
+/* ---------- Botões ---------- */
+.btn-bh-primary {
+    background-color: var(--bh-primary);
+    border: none;
+    color: #fff;
+}
+
+.btn-bh-primary:hover {
+    background-color: var(--bh-primary-dark);
+    color: #fff;
+}
+
+.btn-bh-accent {
+    background-color: var(--bh-accent);
+    border: none;
+    color: #fff;
+}
+
+.btn-bh-accent:hover {
+    filter: brightness(0.92);
+    color: #fff;
+}
+
+/* ---------- Tabelas ---------- */
+.table-bh thead {
+    background-color: var(--bh-bg);
+}
+
+.table-bh tbody tr:hover {
+    background-color: rgba(58, 79, 138, 0.04);
+}
+
+/* ---------- Login ---------- */
+.bh-login-wrapper {
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: linear-gradient(135deg, var(--bh-primary-dark), var(--bh-primary));
+}
+
+.bh-login-card {
+    border: none;
+    border-radius: var(--bh-border-radius);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+}
+
+/* ---------- Utilidades ---------- */
+.bh-page-title {
+    font-weight: 700;
+    color: var(--bh-text);
+}
+
+.bh-page-subtitle {
+    color: var(--bh-text-muted);
+}

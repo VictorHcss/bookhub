@@ -1,0 +1,11 @@
+# Impede que qualquer arquivo desta pasta seja executado como script,
+# mesmo que alguém consiga burlar a validação de extensão no upload.
+<FilesMatch "\.(php|php3|php4|php5|phtml|pl|py|cgi|sh)$">
+    Require all denied
+</FilesMatch>
+
+# Garante que os navegadores tratem os arquivos pelo tipo real,
+# em vez de tentar adivinhar (mitiga ataques de MIME sniffing).
+<IfModule mod_headers.c>
+    Header set X-Content-Type-Options "nosniff"
+</IfModule>

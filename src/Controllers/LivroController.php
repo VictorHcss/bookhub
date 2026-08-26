@@ -7,6 +7,7 @@ require_once __DIR__ . "/../../config/connect.php";
 require_once __DIR__ . "/../Models/Livro.php";
 require_once __DIR__ . "/../Models/Autor.php";
 require_once __DIR__ . "/../Models/Categoria.php";
+require_once __DIR__ . "/../Helpers/Csrf.php";
 
 class LivroController
 {
@@ -20,9 +21,9 @@ class LivroController
         $this->livroModel = new Livro($this->db);
     }
 
-    public function listarLivros()
+    public function listarLivros(array $filtros = [])
     {
-        return $this->livroModel->listarTudo();
+        return $this->livroModel->listarTudo($filtros);
     }
 
     public function listarAutoresAux()
@@ -40,6 +41,12 @@ class LivroController
     public function gerenciarRequisicao()
     {
         if ($_SERVER["REQUEST_METHOD"] == "POST") {
+            if (!Csrf::validate($_POST['csrf_token'] ?? null)) {
+                $_SESSION['mensagem_livro'] = ["tipo" => "danger", "texto" => "Sessão expirada ou inválida. Tente novamente."];
+                header("Location: ../views/livros.php");
+                exit();
+            }
+
             $acao = $_POST['acao'] ?? '';
 
             if ($acao === 'cadastrar') {
@@ -72,8 +79,16 @@ class LivroController
                         $fileExtension = strtolower(pathinfo($fileName, PATHINFO_EXTENSION));
 
                         $extensoes_permitidas = ['jpg', 'jpeg', 'png'];
+                        $mimes_permitidos = ['image/jpeg', 'image/png'];
 
-                        if (in_array($fileExtension, $extensoes_permitidas)) {
+                        // Checamos o MIME real do arquivo (não o nome) usando finfo,
+                        // porque alguém poderia renomear um "script.php" para "foto.jpg".
+                        // A extensão sozinha não garante que o conteúdo é uma imagem.
+                        $finfo = finfo_open(FILEINFO_MIME_TYPE);
+                        $mimeReal = finfo_file($finfo, $fileTmpPath);
+                        finfo_close($finfo);
+
+                        if (in_array($fileExtension, $extensoes_permitidas) && in_array($mimeReal, $mimes_permitidos)) {
                             $nome_imagem = uniqid() . '.' . $fileExtension;
                             $uploadFileDir = __DIR__ . '/../../public/uploads/';
                             $dest_path = $uploadFileDir . $nome_imagem;

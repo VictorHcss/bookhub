@@ -6,6 +6,7 @@ if (session_status() === PHP_SESSION_NONE) {
 
 require_once __DIR__ . "/../../config/connect.php";
 require_once __DIR__ . "/../Models/Autor.php";
+require_once __DIR__ . "/../Helpers/Csrf.php";
 
 class AutorController
 {
@@ -27,6 +28,12 @@ class AutorController
     public function gerenciarRequisicao()
     {
         if ($_SERVER['REQUEST_METHOD'] == 'POST') {
+            if (!Csrf::validate($_POST['csrf_token'] ?? null)) {
+                $_SESSION['mensagem_autor'] = ['tipo' => 'danger', 'texto' => 'Sessão expirada ou inválida. Tente novamente.'];
+                header("Location: ../views/autores.php");
+                exit();
+            }
+
             $acao = $_POST['acao'] ?? '';
 
             if ($acao === 'cadastrar') {

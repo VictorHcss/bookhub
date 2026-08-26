@@ -28,17 +28,20 @@ class Autor
     }
 
 
+    public function contar(): int
+    {
+        $query = "SELECT COUNT(*) AS total FROM " . $this->table_name;
+        $stmt = $this->conn->prepare($query);
+        $stmt->execute();
+        return (int) $stmt->fetch()['total'];
+    }
+
     public function cadastrar()
     {
         $query = "INSERT INTO " . $this->table_name . " 
                   SET nome = :nome, nacionalidade = :nacionalidade, data_nascimento = :data_nascimento, biografia = :biografia";
 
         $stmt = $this->conn->prepare($query);
-
-        $this->nome = htmlspecialchars(strip_tags($this->nome));
-        $this->nacionalidade = htmlspecialchars(strip_tags($this->nacionalidade));
-        $this->data_nascimento = htmlspecialchars(strip_tags($this->data_nascimento));
-        $this->biografia = htmlspecialchars(strip_tags($this->biografia));
 
         $stmt->bindParam(":nome", $this->nome);
         $stmt->bindValue(":nacionalidade", empty($this->nacionalidade) ? null : $this->nacionalidade);
@@ -56,8 +59,7 @@ class Autor
         $query = "DELETE FROM " . $this->table_name . " WHERE id = :id";
         $stmt = $this->conn->prepare($query);
 
-        $this->id = htmlspecialchars(strip_tags($this->id));
-        $stmt->bindParam(":id", $this->id);
+        $stmt->bindParam(":id", $this->id, PDO::PARAM_INT);
 
         if ($stmt->execute()) {
             return true;

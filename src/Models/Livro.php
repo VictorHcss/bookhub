@@ -24,25 +24,82 @@ class Livro
         $this->conn = $db;
     }
 
-    public function listarTudo()
+    /**
+     * Lista os livros do acervo, com filtros opcionais combináveis:
+     * titulo (busca parcial), autor_id, categoria_id e status
+     * ('disponivel' ou 'emprestado').
+     *
+     * Calculamos "exemplares_disponiveis" com uma subquery que soma
+     * quantos empréstimos ativos aquele livro tem agora — assim
+     * sabemos em tempo real quantos exemplares ainda estão livres,
+     * sem precisar guardar esse número duplicado na tabela livros.
+     */
+    public function listarTudo(array $filtros = []): array
     {
-        $query = "SELECT l.*, a.nome as autor_nome, c.nome as categoria_nome 
+        $query = "SELECT l.*, a.nome as autor_nome, c.nome as categoria_nome,
+                    (l.quantidade_exemplares - COALESCE((
+                        SELECT COUNT(*) FROM emprestimos e
+                        WHERE e.livro_id = l.id AND e.status = 'ativo'
+                    ), 0)) AS exemplares_disponiveis
                   FROM " . $this->table_name . " l
                   INNER JOIN autores a ON l.autor_id = a.id
                   INNER JOIN categorias c ON l.categoria_id = c.id
-                  ORDER BY l.titulo ASC";
+                  WHERE 1 = 1";
+
+        $params = [];
+
+        if (!empty($filtros['titulo'])) {
+            $query .= " AND l.titulo LIKE :titulo";
+            $params[':titulo'] = '%' . $filtros['titulo'] . '%';
+        }
+
+        if (!empty($filtros['isbn'])) {
+            $query .= " AND l.isbn LIKE :isbn";
+            $params[':isbn'] = '%' . $filtros['isbn'] . '%';
+        }
+
+        if (!empty($filtros['editora'])) {
+            $query .= " AND l.editora LIKE :editora";
+            $params[':editora'] = '%' . $filtros['editora'] . '%';
+        }
+
+        if (!empty($filtros['ano_publicacao'])) {
+            $query .= " AND l.ano_publicacao = :ano_publicacao";
+            $params[':ano_publicacao'] = (int) $filtros['ano_publicacao'];
+        }
+
+        if (!empty($filtros['autor_id'])) {
+            $query .= " AND l.autor_id = :autor_id";
+            $params[':autor_id'] = (int) $filtros['autor_id'];
+        }
+
+        if (!empty($filtros['categoria_id'])) {
+            $query .= " AND l.categoria_id = :categoria_id";
+            $params[':categoria_id'] = (int) $filtros['categoria_id'];
+        }
+
+        if (!empty($filtros['status']) && $filtros['status'] === 'disponivel') {
+            $query .= " HAVING exemplares_disponiveis > 0";
+        } elseif (!empty($filtros['status']) && $filtros['status'] === 'emprestado') {
+            $query .= " HAVING exemplares_disponiveis <= 0";
+        }
+
+        $query .= " ORDER BY l.titulo ASC";
 
         $stmt = $this->conn->prepare($query);
+        foreach ($params as $chave => $valor) {
+            $stmt->bindValue($chave, $valor);
+        }
         $stmt->execute();
         return $stmt->fetchAll();
     }
 
-    public function contar()
+    public function contar(): int
     {
         $query = "SELECT COUNT(*) AS total FROM " . $this->table_name;
         $stmt = $this->conn->prepare($query);
         $stmt->execute();
-        return $stmt->fetchAll();
+        return (int) $stmt->fetch()['total'];
     }
     public function cadastrar()
     {
@@ -55,15 +112,10 @@ class Livro
 
         $stmt = $this->conn->prepare($query);
 
-        $this->titulo = htmlspecialchars(strip_tags($this->titulo));
-        $this->subtitulo = htmlspecialchars(strip_tags($this->subtitulo));
-        $this->isbn = htmlspecialchars(strip_tags($this->isbn));
-        $this->editora = htmlspecialchars(strip_tags($this->editora));
-        $this->localizacao_fisica = htmlspecialchars(strip_tags($this->localizacao_fisica));
-        $this->sinopse = htmlspecialchars(strip_tags($this->sinopse));
-        $this->imagem_capa = htmlspecialchars(strip_tags($this->imagem_capa));
-
-
+        // Não escapamos HTML aqui: o PDO com prepared statements já
+        // neutraliza SQL Injection, e o escape para exibição
+        // (htmlspecialchars) deve acontecer só nas Views, na hora de
+        // imprimir o dado na tela — nunca ao gravar no banco.
         $stmt->bindParam(":categoria_id", $this->categoria_id, PDO::PARAM_INT);
         $stmt->bindParam(":autor_id", $this->autor_id, PDO::PARAM_INT);
         $stmt->bindParam(":titulo", $this->titulo);
@@ -87,7 +139,6 @@ class Livro
     {
         $query = "DELETE FROM " . $this->table_name . " WHERE id = :id";
         $stmt = $this->conn->prepare($query);
-        $this->id = htmlspecialchars(strip_tags($this->id));
         $stmt->bindParam(":id", $this->id, PDO::PARAM_INT);
 
         if ($stmt->execute()) {

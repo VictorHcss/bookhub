@@ -22,12 +22,19 @@ class Categoria
         return $stmt->fetchAll();
     }
 
+    public function contar(): int
+    {
+        $query = "SELECT COUNT(*) AS total FROM " . $this->table_name;
+        $stmt = $this->conn->prepare($query);
+        $stmt->execute();
+        return (int) $stmt->fetch()['total'];
+    }
+
     public function cadastrar()
     {
         $query = "INSERT INTO  " . $this->table_name . " SET nome = :nome";
         $stmt = $this->conn->prepare($query);
 
-        $this->nome = htmlspecialchars(strip_tags($this->nome));
         $stmt->bindParam(":nome", $this->nome);
 
         if ($stmt->execute()) {
@@ -41,11 +48,8 @@ class Categoria
         $query = "UPDATE " . $this->table_name . " SET nome = :nome WHERE id = :id";
         $stmt = $this->conn->prepare($query);
 
-        $this->nome = htmlspecialchars(strip_tags($this->nome));
-        $this->id = htmlspecialchars(strip_tags($this->id));
-
         $stmt->bindParam(":nome", $this->nome);
-        $stmt->bindParam(":id", $this->id);
+        $stmt->bindParam(":id", $this->id, PDO::PARAM_INT);
 
         if ($stmt->execute()) {
             return true;
@@ -58,8 +62,7 @@ class Categoria
         $query = "DELETE FROM " . $this->table_name . " WHERE id = :id";
         $stmt = $this->conn->prepare($query);
 
-        $this->id = htmlspecialchars(strip_tags($this->id));
-        $stmt->bindParam(":id", $this->id);
+        $stmt->bindParam(":id", $this->id, PDO::PARAM_INT);
 
         if ($stmt->execute()) {
             return true;

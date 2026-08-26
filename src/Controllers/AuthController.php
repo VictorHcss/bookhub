@@ -6,6 +6,7 @@ if (session_status() === PHP_SESSION_NONE) {
 
 require_once __DIR__ . '/../../config/connect.php';
 require_once __DIR__ . '/../Models/Usuario.php';
+require_once __DIR__ . '/../Helpers/Csrf.php';
 
 class AuthController
 {
@@ -22,6 +23,12 @@ class AuthController
     public function processarLogin()
     {
         if ($_SERVER["REQUEST_METHOD"] == "POST") {
+            if (!Csrf::validate($_POST['csrf_token'] ?? null)) {
+                $_SESSION['erro_login'] = "Sessão expirada. Tente novamente.";
+                header("Location: ../public/login.php");
+                exit();
+            }
+
             $email = $_POST['email'] ?? '';
             $senha = $_POST['senha'] ?? '';
 
@@ -55,6 +62,58 @@ class AuthController
                 header("Location: ../public/login.php");
                 exit();
             }
+        }
+    }
+
+    public function processarCadastro()
+    {
+        if ($_SERVER["REQUEST_METHOD"] == "POST") {
+            if (!Csrf::validate($_POST['csrf_token'] ?? null)) {
+                $_SESSION['erro_cadastro'] = "Sessão expirada. Tente novamente.";
+                header("Location: ../public/cadastro.php");
+                exit();
+            }
+
+            $nome = trim($_POST['nome'] ?? '');
+            $email = trim($_POST['email'] ?? '');
+            $senha = $_POST['senha'] ?? '';
+            $confirmarSenha = $_POST['confirmar_senha'] ?? '';
+
+            if (empty($nome) || empty($email) || empty($senha) || empty($confirmarSenha)) {
+                $_SESSION['erro_cadastro'] = "Por favor, preencha todos os campos.";
+            } elseif (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+                $_SESSION['erro_cadastro'] = "Informe um e-mail válido.";
+            } elseif (strlen($senha) < 6) {
+                $_SESSION['erro_cadastro'] = "A senha deve ter pelo menos 6 caracteres.";
+            } elseif ($senha !== $confirmarSenha) {
+                $_SESSION['erro_cadastro'] = "As senhas não coincidem.";
+            } else {
+                // Autocadastro é sempre como leitor ("usuario"). Perfis de
+                // administrador/bibliotecário só são criados pelo painel de Usuários.
+                $this->usuarioModel->nome = $nome;
+                $this->usuarioModel->email = $email;
+                $this->usuarioModel->senha = $senha;
+                $this->usuarioModel->perfil = 'usuario';
+
+                try {
+                    if ($this->usuarioModel->cadastrar()) {
+                        $_SESSION['sucesso_cadastro'] = "Conta criada com sucesso! Faça login para continuar.";
+                        header("Location: ../public/login.php");
+                        exit();
+                    } else {
+                        $_SESSION['erro_cadastro'] = "Erro ao criar a conta. Tente novamente.";
+                    }
+                } catch (PDOException $e) {
+                    if ($e->getCode() == 23000) {
+                        $_SESSION['erro_cadastro'] = "Já existe uma conta com este e-mail.";
+                    } else {
+                        $_SESSION['erro_cadastro'] = "Erro no banco de dados.";
+                    }
+                }
+            }
+
+            header("Location: ../public/cadastro.php");
+            exit();
         }
     }
 
