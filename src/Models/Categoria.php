@@ -30,6 +30,19 @@ class Categoria
         return (int) $stmt->fetch()['total'];
     }
 
+    /** Quantos livros existem em cada categoria — usado no gráfico do dashboard. */
+    public function distribuicaoLivrosPorCategoria(): array
+    {
+        $query = "SELECT c.nome AS categoria, COUNT(l.id) AS total
+                  FROM " . $this->table_name . " c
+                  LEFT JOIN livros l ON l.categoria_id = c.id
+                  GROUP BY c.id, c.nome
+                  ORDER BY total DESC";
+        $stmt = $this->conn->prepare($query);
+        $stmt->execute();
+        return $stmt->fetchAll();
+    }
+
     public function cadastrar()
     {
         $query = "INSERT INTO  " . $this->table_name . " SET nome = :nome";

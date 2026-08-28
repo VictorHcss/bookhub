@@ -13,6 +13,7 @@ require_once __DIR__ . "/../src/Models/Livro.php";
 require_once __DIR__ . "/../src/Models/Autor.php";
 require_once __DIR__ . "/../src/Models/Categoria.php";
 require_once __DIR__ . "/../src/Models/Emprestimo.php";
+require_once __DIR__ . "/../src/Controllers/ReservaController.php";
 
 $database = new Database();
 $db = $database->getConnection();
@@ -21,6 +22,16 @@ $livroModel = new Livro($db);
 $autorModel = new Autor($db);
 $categoriaModel = new Categoria($db);
 $emprestimoModel = new Emprestimo($db);
+$reservaController = new ReservaController();
+
+if ($_SERVER["REQUEST_METHOD"] == "POST") {
+    $acaoReserva = $_POST['acao'] ?? '';
+    if ($acaoReserva === 'reservar') {
+        $reservaController->reservar();
+    } elseif ($acaoReserva === 'cancelar_reserva') {
+        $reservaController->cancelar();
+    }
+}
 
 $filtros = [
     'titulo' => trim($_GET['titulo'] ?? ''),
@@ -33,6 +44,9 @@ $livros = $livroModel->listarTudo($filtros);
 $autores = $autorModel->listarTudo();
 $categorias = $categoriaModel->listarTudo();
 $meusEmprestimos = $emprestimoModel->listarHistorico((int) $_SESSION['user_id']);
+$minhasReservas = $reservaController->listarMinhasReservas((int) $_SESSION['user_id']);
+
+require_once __DIR__ . "/../src/Helpers/Csrf.php";
 ?>
 
 <!DOCTYPE html>
@@ -73,6 +87,16 @@ $meusEmprestimos = $emprestimoModel->listarHistorico((int) $_SESSION['user_id'])
                 <p class="bh-page-subtitle">Consulte os livros disponíveis na biblioteca.</p>
             </div>
         </div>
+
+        <?php if (isset($_SESSION['mensagem_reserva'])): ?>
+            <div class="alert alert-<?php echo htmlspecialchars($_SESSION['mensagem_reserva']['tipo']); ?> alert-dismissible fade show" role="alert">
+                <?php
+                echo htmlspecialchars($_SESSION['mensagem_reserva']['texto']);
+                unset($_SESSION['mensagem_reserva']);
+                ?>
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            </div>
+        <?php endif; ?>
 
         <form action="portal.php" method="GET" class="row g-2 mb-4 align-items-end">
             <div class="col-md-4">
@@ -118,6 +142,9 @@ $meusEmprestimos = $emprestimoModel->listarHistorico((int) $_SESSION['user_id'])
             </div>
         </form>
 
+        <?php
+            $livrosJaReservados = array_column($minhasReservas, 'livro_id');
+        ?>
         <?php if (empty($livros)): ?>
             <p class="text-muted text-center py-4">Nenhum livro encontrado.</p>
         <?php else: ?>
@@ -140,14 +167,79 @@ $meusEmprestimos = $emprestimoModel->listarHistorico((int) $_SESSION['user_id'])
                                 <div class="mt-auto">
                                     <?php if ((int) $livro['exemplares_disponiveis'] > 0): ?>
                                         <span class="badge" style="background-color: var(--bh-success);">Disponível</span>
+                                    <?php elseif (in_array((int) $livro['id'], $livrosJaReservados, true)): ?>
+                                        <span class="badge bg-secondary">Você está na fila</span>
                                     <?php else: ?>
-                                        <span class="badge bg-danger">Emprestado</span>
+                                        <span class="badge bg-danger d-block mb-2">Emprestado</span>
+                                        <form action="portal.php" method="POST">
+                                            <?php echo Csrf::field(); ?>
+                                            <input type="hidden" name="acao" value="reservar">
+                                            <input type="hidden" name="livro_id" value="<?php echo (int) $livro['id']; ?>">
+                                            <button type="submit" class="btn btn-sm btn-outline-secondary w-100">
+                                                <i class="fa-regular fa-bookmark me-1"></i> Reservar
+                                            </button>
+                                        </form>
                                     <?php endif; ?>
                                 </div>
                             </div>
                         </div>
                     </div>
                 <?php endforeach; ?>
+            </div>
+        <?php endif; ?>
+
+        <hr class="my-5">
+
+        <div class="row mb-3">
+            <div class="col">
+                <h2 class="h4 bh-page-title">Minhas Reservas</h2>
+                <p class="bh-page-subtitle">Livros esgotados que você está aguardando na fila.</p>
+            </div>
+        </div>
+
+        <?php if (empty($minhasReservas)): ?>
+            <p class="text-muted text-center py-4">Você não tem nenhuma reserva ativa no momento.</p>
+        <?php else: ?>
+            <div class="card bh-card p-3 mb-5">
+                <div class="table-responsive">
+                    <table class="table table-hover table-bh align-middle mb-0">
+                        <thead>
+                            <tr>
+                                <th>Livro</th>
+                                <th>Reservado em</th>
+                                <th class="text-center">Situação</th>
+                                <th class="text-center">Ações</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <?php foreach ($minhasReservas as $res): ?>
+                                <tr>
+                                    <td><?php echo htmlspecialchars($res['livro_titulo']); ?></td>
+                                    <td><?php echo date('d/m/Y', strtotime($res['data_reserva'])); ?></td>
+                                    <td class="text-center">
+                                        <?php if ($res['status'] === 'disponivel'): ?>
+                                            <span class="badge" style="background-color: var(--bh-success);">
+                                                <i class="fa-solid fa-bell me-1"></i>Disponível — retire na biblioteca!
+                                            </span>
+                                        <?php else: ?>
+                                            <span class="badge bg-secondary"><?php echo (int) $res['posicao_fila']; ?>º na fila</span>
+                                        <?php endif; ?>
+                                    </td>
+                                    <td class="text-center">
+                                        <form action="portal.php" method="POST" onsubmit="return confirm('Cancelar esta reserva?');">
+                                            <?php echo Csrf::field(); ?>
+                                            <input type="hidden" name="acao" value="cancelar_reserva">
+                                            <input type="hidden" name="id" value="<?php echo (int) $res['id']; ?>">
+                                            <button type="submit" class="btn btn-sm btn-outline-danger">
+                                                <i class="fa-regular fa-trash-can"></i> Cancelar
+                                            </button>
+                                        </form>
+                                    </td>
+                                </tr>
+                            <?php endforeach; ?>
+                        </tbody>
+                    </table>
+                </div>
             </div>
         <?php endif; ?>
 

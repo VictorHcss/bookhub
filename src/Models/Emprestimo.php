@@ -1,13 +1,17 @@
 <?php
 
+require_once __DIR__ . '/Reserva.php';
+
 class Emprestimo
 {
     private $conn;
     private $table_name = "emprestimos";
+    private $reservaModel;
 
     public function __construct($db)
     {
         $this->conn = $db;
+        $this->reservaModel = new Reserva($db);
     }
 
     /**
@@ -74,6 +78,62 @@ class Emprestimo
         return (int) $stmt->fetch()['total'];
     }
 
+    /** Top N livros com mais empréstimos (histórico completo) — para o gráfico do dashboard. */
+    public function topLivrosMaisEmprestados(int $limite = 5): array
+    {
+        $query = "SELECT l.titulo, COUNT(e.id) AS total
+                  FROM " . $this->table_name . " e
+                  INNER JOIN livros l ON e.livro_id = l.id
+                  GROUP BY l.id, l.titulo
+                  ORDER BY total DESC
+                  LIMIT :limite";
+        $stmt = $this->conn->prepare($query);
+        $stmt->bindValue(':limite', $limite, PDO::PARAM_INT);
+        $stmt->execute();
+        return $stmt->fetchAll();
+    }
+
+    /**
+     * Quantidade de empréstimos registrados por mês, nos últimos $meses meses
+     * (incluindo o mês atual) — para o gráfico de tendência do dashboard.
+     * Sempre retorna um valor por mês, mesmo que seja zero.
+     */
+    public function contarPorMes(int $meses = 6): array
+    {
+        $query = "SELECT DATE_FORMAT(data_emprestimo, '%Y-%m') AS ano_mes, COUNT(*) AS total
+                  FROM " . $this->table_name . "
+                  WHERE data_emprestimo >= DATE_SUB(CURDATE(), INTERVAL :meses MONTH)
+                  GROUP BY ano_mes
+                  ORDER BY ano_mes ASC";
+        $stmt = $this->conn->prepare($query);
+        $stmt->bindValue(':meses', $meses, PDO::PARAM_INT);
+        $stmt->execute();
+        $porMes = [];
+        foreach ($stmt->fetchAll() as $linha) {
+            $porMes[$linha['ano_mes']] = (int) $linha['total'];
+        }
+
+        // Preenche os meses sem nenhum empréstimo com zero, para o eixo do
+        // gráfico ficar completo e não "pular" meses vazios.
+        $mesesAbrev = [
+            '01' => 'Jan', '02' => 'Fev', '03' => 'Mar', '04' => 'Abr',
+            '05' => 'Mai', '06' => 'Jun', '07' => 'Jul', '08' => 'Ago',
+            '09' => 'Set', '10' => 'Out', '11' => 'Nov', '12' => 'Dez',
+        ];
+
+        $resultado = [];
+        for ($i = $meses - 1; $i >= 0; $i--) {
+            $chave = date('Y-m', strtotime("-$i months"));
+            [$ano, $mes] = explode('-', $chave);
+            $resultado[] = [
+                'ano_mes' => $chave,
+                'label' => $mesesAbrev[$mes] . '/' . substr($ano, 2),
+                'total' => $porMes[$chave] ?? 0,
+            ];
+        }
+        return $resultado;
+    }
+
     /**
      * Quantos exemplares de um livro ainda estão disponíveis:
      * total de exemplares menos os que estão emprestados agora.
@@ -134,17 +194,38 @@ class Emprestimo
         $stmt->bindValue(':usuario_id', $usuarioId, PDO::PARAM_INT);
         $stmt->bindValue(':dias', $diasParaDevolucao, PDO::PARAM_INT);
 
-        return $stmt->execute();
+        $resultado = $stmt->execute();
+
+        if ($resultado) {
+            // Se esse leitor estava na fila de reserva desse livro (reserva
+            // 'disponivel'), o empréstimo dele consome essa reserva.
+            $this->reservaModel->marcarComoAtendida($livroId, $usuarioId);
+        }
+
+        return $resultado;
     }
 
     public function devolver(int $emprestimoId): bool
     {
+        $query = "SELECT livro_id FROM " . $this->table_name . " WHERE id = :id AND status = 'ativo'";
+        $stmt = $this->conn->prepare($query);
+        $stmt->bindValue(':id', $emprestimoId, PDO::PARAM_INT);
+        $stmt->execute();
+        $emprestimo = $stmt->fetch();
+
         $query = "UPDATE " . $this->table_name . "
                   SET status = 'devolvido', data_devolucao = CURDATE()
                   WHERE id = :id AND status = 'ativo'";
 
         $stmt = $this->conn->prepare($query);
         $stmt->bindValue(':id', $emprestimoId, PDO::PARAM_INT);
-        return $stmt->execute();
+        $resultado = $stmt->execute();
+
+        if ($resultado && $emprestimo) {
+            // Libera a vaga para o próximo leitor da fila de reserva, se houver.
+            $this->reservaModel->promoverProximaDaFila((int) $emprestimo['livro_id']);
+        }
+
+        return $resultado;
     }
 }

@@ -17,6 +17,7 @@ $menuItens = [
     'autores'    => ['label' => 'Autores',      'href' => 'autores.php',      'icon' => 'fa-feather'],
     'categorias' => ['label' => 'Categorias',   'href' => 'categorias.php',   'icon' => 'fa-tags'],
     'emprestimos' => ['label' => 'Empréstimos', 'href' => 'emprestimos.php', 'icon' => 'fa-right-left'],
+    'reservas'   => ['label' => 'Reservas',     'href' => 'reservas.php',    'icon' => 'fa-bookmark'],
 ];
 
 if (($_SESSION['user_perfil'] ?? '') === 'administrador') {
