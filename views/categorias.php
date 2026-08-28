@@ -27,16 +27,6 @@ include __DIR__ . '/../includes/header.php';
     </div>
 </div>
 
-<?php if (isset($_SESSION['mensagem_categoria'])): ?>
-    <div class="alert alert-<?php echo htmlspecialchars($_SESSION['mensagem_categoria']['tipo']); ?> alert-dismissible fade show" role="alert">
-        <?php
-        echo htmlspecialchars($_SESSION['mensagem_categoria']['texto']);
-        unset($_SESSION['mensagem_categoria']);
-        ?>
-        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-    </div>
-<?php endif; ?>
-
 <div class="row">
     <div class="col-md-4 mb-4">
         <div class="card bh-card p-3">

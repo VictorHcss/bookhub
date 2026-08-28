@@ -18,10 +18,12 @@ $menuItens = [
     'categorias' => ['label' => 'Categorias',   'href' => 'categorias.php',   'icon' => 'fa-tags'],
     'emprestimos' => ['label' => 'Empréstimos', 'href' => 'emprestimos.php', 'icon' => 'fa-right-left'],
     'reservas'   => ['label' => 'Reservas',     'href' => 'reservas.php',    'icon' => 'fa-bookmark'],
+    'relatorios' => ['label' => 'Relatórios',   'href' => 'relatorios.php',  'icon' => 'fa-file-export'],
 ];
 
 if (($_SESSION['user_perfil'] ?? '') === 'administrador') {
     $menuItens['usuarios'] = ['label' => 'Usuários', 'href' => 'usuarios.php', 'icon' => 'fa-users'];
+    $menuItens['auditoria'] = ['label' => 'Auditoria', 'href' => 'auditoria.php', 'icon' => 'fa-clipboard-list'];
 }
 ?>
 <!DOCTYPE html>
@@ -39,6 +41,8 @@ if (($_SESSION['user_perfil'] ?? '') === 'administrador') {
 
 <body>
 
+    <?php include __DIR__ . '/toast.php'; ?>
+
     <nav class="navbar navbar-expand-lg navbar-dark bh-navbar shadow-sm">
         <div class="container-fluid px-4">
             <a class="navbar-brand" href="dashboard.php">Book<span>Hub</span></a>
@@ -48,6 +52,12 @@ if (($_SESSION['user_perfil'] ?? '') === 'administrador') {
                         Olá, <strong><?php echo htmlspecialchars($_SESSION['user_nome'] ?? ''); ?></strong>
                         <span class="badge btn-bh-accent text-capitalize"><?php echo htmlspecialchars($_SESSION['user_perfil'] ?? ''); ?></span>
                     </span>
+                    <a href="perfil.php" class="btn btn-outline-light btn-sm me-2" title="Meu perfil">
+                        <i class="fa-solid fa-user"></i>
+                    </a>
+                    <a href="senha.php" class="btn btn-outline-light btn-sm me-2" title="Alterar minha senha">
+                        <i class="fa-solid fa-key"></i>
+                    </a>
                     <a href="logout.php" class="btn btn-outline-light btn-sm">
                         <i class="fa-solid fa-right-from-bracket"></i> Sair
                     </a>

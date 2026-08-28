@@ -1,0 +1,4 @@
+# Página de erro 404 customizada com a identidade visual do BookHub.
+# Funciona tanto para arquivos inexistentes (ex: /qualquer-coisa.php)
+# quanto para rotas que o próprio PHP decide não existir.
+ErrorDocument 404 /404.php

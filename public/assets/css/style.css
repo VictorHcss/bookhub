@@ -129,6 +129,95 @@ body {
     box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
 }
 
+/* ---------- Página pública inicial ---------- */
+.bh-hero {
+    background: linear-gradient(135deg, var(--bh-primary-dark), var(--bh-primary));
+}
+
+/* ---------- Paginação ---------- */
+.pagination .page-link {
+    color: var(--bh-primary);
+}
+
+.pagination .page-item.active .page-link {
+    background-color: var(--bh-primary);
+    border-color: var(--bh-primary);
+}
+
+/* ---------- Notificação de reserva disponível ---------- */
+.bh-sino-alerta {
+    animation: bh-sino-balanca 1.6s ease-in-out infinite;
+    transform-origin: top center;
+}
+
+@keyframes bh-sino-balanca {
+    0%, 100% { transform: rotate(0deg); }
+    10% { transform: rotate(14deg); }
+    20% { transform: rotate(-10deg); }
+    30% { transform: rotate(6deg); }
+    40% { transform: rotate(-4deg); }
+    50% { transform: rotate(0deg); }
+}
+
+.bh-alerta-reserva {
+    background-color: #fff6e6;
+    border: 1px solid var(--bh-accent);
+    color: #6b4a15;
+}
+
+.bh-alerta-reserva .fa-bell {
+    color: var(--bh-accent);
+}
+
+/* ---------- Tabelas responsivas em telas pequenas ---------- */
+/* Em vez de só rolar na horizontal (table-responsive padrão do Bootstrap),
+   essas tabelas viram uma lista de "cards" empilhados no celular — cada
+   linha some da grade e cada célula ganha um rótulo (via data-label). */
+@media (max-width: 767.98px) {
+    .bh-table-mobile-cards thead {
+        display: none;
+    }
+
+    .bh-table-mobile-cards,
+    .bh-table-mobile-cards tbody,
+    .bh-table-mobile-cards tr,
+    .bh-table-mobile-cards td {
+        display: block;
+        width: 100%;
+    }
+
+    .bh-table-mobile-cards tr {
+        margin-bottom: 14px;
+        border: 1px solid #dee2e6;
+        border-radius: 8px;
+        padding: 4px 0;
+    }
+
+    .bh-table-mobile-cards td {
+        text-align: right;
+        padding: 8px 12px;
+        border: none;
+        border-bottom: 1px solid #f1f1f1;
+    }
+
+    .bh-table-mobile-cards td:last-child {
+        border-bottom: none;
+    }
+
+    .bh-table-mobile-cards td::before {
+        content: attr(data-label);
+        float: left;
+        font-weight: 600;
+        color: var(--bh-primary);
+        margin-right: 8px;
+    }
+
+    .bh-table-mobile-cards td[data-label=""]::before,
+    .bh-table-mobile-cards td:not([data-label])::before {
+        content: none;
+    }
+}
+
 /* ---------- Utilidades ---------- */
 .bh-page-title {
     font-weight: 700;

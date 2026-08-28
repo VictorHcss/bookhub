@@ -31,16 +31,6 @@ include __DIR__ . '/../includes/header.php';
     </div>
 </div>
 
-<?php if (isset($_SESSION['mensagem_emprestimo'])): ?>
-    <div class="alert alert-<?php echo htmlspecialchars($_SESSION['mensagem_emprestimo']['tipo']); ?> alert-dismissible fade show" role="alert">
-        <?php
-        echo htmlspecialchars($_SESSION['mensagem_emprestimo']['texto']);
-        unset($_SESSION['mensagem_emprestimo']);
-        ?>
-        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-    </div>
-<?php endif; ?>
-
 <div class="card bh-card p-4 mb-4">
     <h5 class="card-title mb-4 fw-semibold">Registrar Novo Empréstimo</h5>
 

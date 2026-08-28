@@ -6,6 +6,7 @@ if (session_status() === PHP_SESSION_NONE) {
 require_once __DIR__ . "/../../config/connect.php";
 require_once __DIR__ . "/../Models/Usuario.php";
 require_once __DIR__ . "/../Helpers/Csrf.php";
+require_once __DIR__ . "/../Helpers/Auditoria.php";
 
 class UsuarioController
 {
@@ -19,9 +20,14 @@ class UsuarioController
         $this->usuarioModel = new Usuario($this->db);
     }
 
-    public function listar(): array
+    public function listar(?int $pagina = null, ?int $porPagina = null): array
     {
-        return $this->usuarioModel->listarTudo();
+        return $this->usuarioModel->listarTudo($pagina, $porPagina);
+    }
+
+    public function contarUsuarios(): int
+    {
+        return $this->usuarioModel->contar();
     }
 
     public function gerenciarRequisicao()
@@ -55,6 +61,8 @@ class UsuarioController
 
                     try {
                         if ($this->usuarioModel->cadastrar()) {
+                            $novoId = (int) $this->db->lastInsertId();
+                            Auditoria::registrar('cadastrar', 'usuarios', $novoId, "Cadastrou {$nome} ({$email}) como {$perfil}");
                             $_SESSION['mensagem_usuario'] = ["tipo" => "success", "texto" => "Usuário cadastrado com sucesso!"];
                         } else {
                             $_SESSION['mensagem_usuario'] = ["tipo" => "danger", "texto" => "Erro ao cadastrar usuário."];
@@ -73,6 +81,7 @@ class UsuarioController
                 $id = (int) ($_POST['id'] ?? 0);
                 if (!empty($id) && $id !== (int) $_SESSION['user_id']) {
                     $this->usuarioModel->alternarStatus($id);
+                    Auditoria::registrar('alternar_status', 'usuarios', $id, "Ativou/inativou o usuário #{$id}");
                     $_SESSION['mensagem_usuario'] = ["tipo" => "success", "texto" => "Status atualizado com sucesso!"];
                 } else {
                     $_SESSION['mensagem_usuario'] = ["tipo" => "danger", "texto" => "Você não pode alterar o próprio status."];
@@ -86,6 +95,7 @@ class UsuarioController
                 } else {
                     try {
                         if (!empty($id) && $this->usuarioModel->excluir($id)) {
+                            Auditoria::registrar('excluir', 'usuarios', $id, "Excluiu o usuário #{$id}");
                             $_SESSION['mensagem_usuario'] = ["tipo" => "success", "texto" => "Usuário excluído com sucesso!"];
                         }
                     } catch (PDOException $e) {

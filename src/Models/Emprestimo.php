@@ -61,6 +61,46 @@ class Emprestimo
         return $stmt->fetchAll();
     }
 
+    /**
+     * Histórico de empréstimos com filtros para relatórios: intervalo de
+     * datas (pelo campo data_emprestimo) e status ('ativo' ou 'devolvido').
+     */
+    public function listarHistoricoComFiltros(array $filtros = []): array
+    {
+        $query = "SELECT e.*, l.titulo AS livro_titulo, u.nome AS leitor_nome,
+                         (e.status = 'ativo' AND e.data_prevista_devolucao < CURDATE()) AS atrasado
+                  FROM " . $this->table_name . " e
+                  INNER JOIN livros l ON e.livro_id = l.id
+                  INNER JOIN usuarios u ON e.usuario_id = u.id
+                  WHERE 1 = 1";
+
+        $params = [];
+
+        if (!empty($filtros['data_inicio'])) {
+            $query .= " AND e.data_emprestimo >= :data_inicio";
+            $params[':data_inicio'] = $filtros['data_inicio'];
+        }
+
+        if (!empty($filtros['data_fim'])) {
+            $query .= " AND e.data_emprestimo <= :data_fim";
+            $params[':data_fim'] = $filtros['data_fim'];
+        }
+
+        if (!empty($filtros['status'])) {
+            $query .= " AND e.status = :status";
+            $params[':status'] = $filtros['status'];
+        }
+
+        $query .= " ORDER BY e.data_emprestimo DESC";
+
+        $stmt = $this->conn->prepare($query);
+        foreach ($params as $chave => $valor) {
+            $stmt->bindValue($chave, $valor);
+        }
+        $stmt->execute();
+        return $stmt->fetchAll();
+    }
+
     public function contarAtivos(): int
     {
         $query = "SELECT COUNT(*) AS total FROM " . $this->table_name . " WHERE status = 'ativo'";
@@ -161,6 +201,22 @@ class Emprestimo
     {
         $query = "SELECT COUNT(*) AS total FROM " . $this->table_name . "
                   WHERE livro_id = :livro_id AND usuario_id = :usuario_id AND status = 'ativo'";
+        $stmt = $this->conn->prepare($query);
+        $stmt->bindValue(':livro_id', $livroId, PDO::PARAM_INT);
+        $stmt->bindValue(':usuario_id', $usuarioId, PDO::PARAM_INT);
+        $stmt->execute();
+        return (int) $stmt->fetch()['total'] > 0;
+    }
+
+    /**
+     * Verifica se o leitor já teve, em qualquer momento (ativo ou já
+     * devolvido), um empréstimo deste livro — é o critério usado para
+     * liberar a avaliação por estrelas: só quem já leu pode avaliar.
+     */
+    public function leitorJaEmprestouAlgumaVez(int $livroId, int $usuarioId): bool
+    {
+        $query = "SELECT COUNT(*) AS total FROM " . $this->table_name . "
+                  WHERE livro_id = :livro_id AND usuario_id = :usuario_id";
         $stmt = $this->conn->prepare($query);
         $stmt->bindValue(':livro_id', $livroId, PDO::PARAM_INT);
         $stmt->bindValue(':usuario_id', $usuarioId, PDO::PARAM_INT);

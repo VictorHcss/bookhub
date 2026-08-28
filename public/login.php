@@ -30,15 +30,21 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>BookHub - Login</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet" />
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
     <link href="assets/css/style.css" rel="stylesheet" />
 </head>
 
 <body class="bh-login-wrapper">
+
+    <?php include __DIR__ . '/../includes/toast.php'; ?>
+
     <div class="container">
         <div class="row justify-content-center">
             <div class="col-md-5">
                 <div class="text-center mb-4">
-                    <h1 class="h3 fw-bold text-white">Book<span style="color: var(--bh-accent);">Hub</span></h1>
+                    <a href="index.php" class="text-decoration-none">
+                        <h1 class="h3 fw-bold text-white">Book<span style="color: var(--bh-accent);">Hub</span></h1>
+                    </a>
                     <p class="text-white-50">Sistema de Gerenciamento de Biblioteca</p>
                 </div>
 
@@ -47,22 +53,6 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
                         <h4 class="card-title text-center mb-4 fw-semibold">
                             Acessar Conta
                         </h4>
-
-                        <?php if (isset($_SESSION['erro_login'])): ?>
-                            <div class="alert alert-danger alert-dismissible fade show" role="alert">
-                                <?php echo htmlspecialchars($_SESSION['erro_login']);
-                                unset($_SESSION['erro_login']); ?>
-                                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-                            </div>
-                        <?php endif; ?>
-
-                        <?php if (isset($_SESSION['sucesso_cadastro'])): ?>
-                            <div class="alert alert-success alert-dismissible fade show" role="alert">
-                                <?php echo htmlspecialchars($_SESSION['sucesso_cadastro']);
-                                unset($_SESSION['sucesso_cadastro']); ?>
-                                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-                            </div>
-                        <?php endif; ?>
 
                         <form action="login.php" method="POST">
                             <?php echo Csrf::field(); ?>
@@ -91,6 +81,11 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
                 </div>
                 <div class="text-center mt-2">
                     <a href="cadastro.php" class="text-decoration-none text-white-50 small">Não tem conta? Criar conta</a>
+                </div>
+                <div class="text-center mt-2">
+                    <a href="index.php" class="text-decoration-none text-white-50 small">
+                        <i class="fa-solid fa-arrow-left me-1"></i> Ver catálogo sem entrar
+                    </a>
                 </div>
             </div>
         </div>

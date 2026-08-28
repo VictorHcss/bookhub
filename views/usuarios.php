@@ -11,7 +11,13 @@ if (!isset($_SESSION['user_id']) || $_SESSION['user_perfil'] !== 'administrador'
 require_once __DIR__ . "/../src/Controllers/UsuarioController.php";
 $controller = new UsuarioController();
 $controller->gerenciarRequisicao();
-$usuarios = $controller->listar();
+
+$porPagina = 15;
+$pagina = max(1, (int) ($_GET['pagina'] ?? 1));
+
+$usuarios = $controller->listar($pagina, $porPagina);
+$totalUsuarios = $controller->contarUsuarios();
+$totalPaginas = max(1, (int) ceil($totalUsuarios / $porPagina));
 
 $pageTitle = 'Gerenciar Usuários';
 $activePage = 'usuarios';
@@ -24,16 +30,6 @@ include __DIR__ . '/../includes/header.php';
         <p class="bh-page-subtitle">Cadastre administradores, bibliotecários e leitores do BookHub.</p>
     </div>
 </div>
-
-<?php if (isset($_SESSION['mensagem_usuario'])): ?>
-    <div class="alert alert-<?php echo htmlspecialchars($_SESSION['mensagem_usuario']['tipo']); ?> alert-dismissible fade show" role="alert">
-        <?php
-        echo htmlspecialchars($_SESSION['mensagem_usuario']['texto']);
-        unset($_SESSION['mensagem_usuario']);
-        ?>
-        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-    </div>
-<?php endif; ?>
 
 <div class="row">
     <div class="col-md-4 mb-4">
@@ -84,8 +80,11 @@ include __DIR__ . '/../includes/header.php';
                 <?php if (empty($usuarios)): ?>
                     <p class="text-muted text-center py-4">Nenhum usuário cadastrado ainda.</p>
                 <?php else: ?>
+                    <p class="text-muted small mb-3">
+                        Mostrando <?php echo count($usuarios); ?> de <?php echo $totalUsuarios; ?> usuário(s) — página <?php echo $pagina; ?> de <?php echo $totalPaginas; ?>
+                    </p>
                     <div class="table-responsive">
-                        <table class="table table-hover table-bh align-middle">
+                        <table class="table table-hover table-bh align-middle bh-table-mobile-cards">
                             <thead>
                                 <tr>
                                     <th>Nome</th>
@@ -98,17 +97,17 @@ include __DIR__ . '/../includes/header.php';
                             <tbody>
                                 <?php foreach ($usuarios as $u): ?>
                                     <tr>
-                                        <td><strong><?php echo htmlspecialchars($u['nome']); ?></strong></td>
-                                        <td><?php echo htmlspecialchars($u['email']); ?></td>
-                                        <td><span class="badge bg-secondary text-capitalize"><?php echo htmlspecialchars($u['perfil']); ?></span></td>
-                                        <td class="text-center">
+                                        <td data-label="Nome"><strong><?php echo htmlspecialchars($u['nome']); ?></strong></td>
+                                        <td data-label="E-mail"><?php echo htmlspecialchars($u['email']); ?></td>
+                                        <td data-label="Perfil"><span class="badge bg-secondary text-capitalize"><?php echo htmlspecialchars($u['perfil']); ?></span></td>
+                                        <td class="text-center" data-label="Status">
                                             <?php if ($u['status'] === 'ativo'): ?>
                                                 <span class="badge" style="background-color: var(--bh-success);">Ativo</span>
                                             <?php else: ?>
                                                 <span class="badge bg-secondary">Inativo</span>
                                             <?php endif; ?>
                                         </td>
-                                        <td class="text-center">
+                                        <td class="text-center" data-label="Ações">
                                             <?php if ((int) $u['id'] !== (int) $_SESSION['user_id']): ?>
                                                 <form action="usuarios.php" method="POST" style="display:inline;">
                                                     <?php echo Csrf::field(); ?>
@@ -135,6 +134,7 @@ include __DIR__ . '/../includes/header.php';
                             </tbody>
                         </table>
                     </div>
+                    <?php include __DIR__ . '/../includes/paginacao.php'; ?>
                 <?php endif; ?>
             </div>
         </div>

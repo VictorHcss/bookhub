@@ -8,6 +8,7 @@ require_once __DIR__ . "/../Models/Livro.php";
 require_once __DIR__ . "/../Models/Autor.php";
 require_once __DIR__ . "/../Models/Categoria.php";
 require_once __DIR__ . "/../Helpers/Csrf.php";
+require_once __DIR__ . "/../Helpers/Auditoria.php";
 
 class LivroController
 {
@@ -21,9 +22,14 @@ class LivroController
         $this->livroModel = new Livro($this->db);
     }
 
-    public function listarLivros(array $filtros = [])
+    public function listarLivros(array $filtros = [], ?int $pagina = null, ?int $porPagina = null)
     {
-        return $this->livroModel->listarTudo($filtros);
+        return $this->livroModel->listarTudo($filtros, $pagina, $porPagina);
+    }
+
+    public function contarLivros(array $filtros = []): int
+    {
+        return $this->livroModel->contarComFiltros($filtros);
     }
 
     public function listarAutoresAux()
@@ -109,6 +115,8 @@ class LivroController
 
                     try {
                         if ($this->livroModel->cadastrar()) {
+                            $novoId = (int) $this->db->lastInsertId();
+                            Auditoria::registrar('cadastrar', 'livros', $novoId, "Cadastrou o livro \"{$titulo}\" (ISBN {$isbn})");
                             $_SESSION['mensagem_livro'] = ["tipo" => "success", "texto" => "Livro cadastrado com sucesso!"];
                         } else {
                             $_SESSION['mensagem_livro'] = ["tipo" => "danger", "texto" => "Erro ao cadastrar o livro."];
@@ -126,8 +134,17 @@ class LivroController
             if ($acao === 'excluir') {
                 $id = $_POST['id'] ?? '';
                 if (!empty($id)) {
+                    $tituloExcluido = null;
+                    foreach ($this->livroModel->listarTudo() as $l) {
+                        if ((int) $l['id'] === (int) $id) {
+                            $tituloExcluido = $l['titulo'];
+                            break;
+                        }
+                    }
+
                     $this->livroModel->id = $id;
                     if ($this->livroModel->excluir()) {
+                        Auditoria::registrar('excluir', 'livros', (int) $id, $tituloExcluido ? "Excluiu o livro \"{$tituloExcluido}\"" : "Excluiu o livro #{$id}");
                         $_SESSION['mensagem_livro'] = ["tipo" => "success", "texto" => "Livro excluído com sucesso!"];
                     } else {
                         $_SESSION['mensagem_livro'] = ["tipo" => "danger", "texto" => "Erro ao excluir o livro."];

@@ -40,11 +40,18 @@ $filtros = [
     'status' => $_GET['status'] ?? '',
 ];
 
-$livros = $livroModel->listarTudo($filtros);
+$porPagina = 12;
+$pagina = max(1, (int) ($_GET['pagina'] ?? 1));
+
+$livros = $livroModel->listarTudo($filtros, $pagina, $porPagina);
+$totalLivrosFiltrados = $livroModel->contarComFiltros($filtros);
+$totalPaginas = max(1, (int) ceil($totalLivrosFiltrados / $porPagina));
 $autores = $autorModel->listarTudo();
 $categorias = $categoriaModel->listarTudo();
 $meusEmprestimos = $emprestimoModel->listarHistorico((int) $_SESSION['user_id']);
 $minhasReservas = $reservaController->listarMinhasReservas((int) $_SESSION['user_id']);
+$reservasDisponiveis = array_filter($minhasReservas, fn($r) => $r['status'] === 'disponivel');
+$recomendados = $livroModel->recomendarParaUsuario((int) $_SESSION['user_id'], 6);
 
 require_once __DIR__ . "/../src/Helpers/Csrf.php";
 ?>
@@ -63,6 +70,8 @@ require_once __DIR__ . "/../src/Helpers/Csrf.php";
 
 <body>
 
+    <?php include __DIR__ . '/../includes/toast.php'; ?>
+
     <nav class="navbar navbar-expand-lg navbar-dark bh-navbar shadow-sm">
         <div class="container-fluid px-4">
             <a class="navbar-brand" href="portal.php">Book<span>Hub</span></a>
@@ -71,6 +80,20 @@ require_once __DIR__ . "/../src/Helpers/Csrf.php";
                     <span class="nav-item text-light me-3 small">
                         Olá, <strong><?php echo htmlspecialchars($_SESSION['user_nome']); ?></strong>
                     </span>
+                    <?php if (count($reservasDisponiveis) > 0): ?>
+                        <a href="#minhas-reservas" class="btn btn-outline-light btn-sm me-2 position-relative" title="Você tem reserva disponível!">
+                            <i class="fa-solid fa-bell bh-sino-alerta"></i>
+                            <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger">
+                                <?php echo count($reservasDisponiveis); ?>
+                            </span>
+                        </a>
+                    <?php endif; ?>
+                    <a href="perfil.php" class="btn btn-outline-light btn-sm me-2" title="Meu perfil">
+                        <i class="fa-solid fa-user"></i>
+                    </a>
+                    <a href="senha.php" class="btn btn-outline-light btn-sm me-2" title="Alterar minha senha">
+                        <i class="fa-solid fa-key"></i>
+                    </a>
                     <a href="logout.php" class="btn btn-outline-light btn-sm">
                         <i class="fa-solid fa-right-from-bracket"></i> Sair
                     </a>
@@ -81,22 +104,64 @@ require_once __DIR__ . "/../src/Helpers/Csrf.php";
 
     <div class="container mt-5 mb-5">
 
+        <?php if (count($reservasDisponiveis) > 0): ?>
+            <div class="alert bh-alerta-reserva d-flex align-items-center gap-3 mb-4" role="alert">
+                <i class="fa-solid fa-bell bh-sino-alerta fa-lg"></i>
+                <div>
+                    <strong>
+                        <?php echo count($reservasDisponiveis) === 1 ? 'Sua reserva está disponível!' : count($reservasDisponiveis) . ' das suas reservas estão disponíveis!'; ?>
+                    </strong>
+                    <div class="small">
+                        <?php echo htmlspecialchars(implode(', ', array_column($reservasDisponiveis, 'livro_titulo'))); ?>
+                        — retire na biblioteca antes que a fila avance.
+                    </div>
+                </div>
+                <a href="#minhas-reservas" class="btn btn-sm btn-bh-primary ms-auto">Ver reserva</a>
+            </div>
+        <?php endif; ?>
+
+        <?php if (!empty($recomendados)): ?>
+            <div class="row mb-3">
+                <div class="col">
+                    <h2 class="h4 bh-page-title"><i class="fa-solid fa-wand-magic-sparkles me-2" style="color: var(--bh-accent);"></i>Recomendados para você</h2>
+                    <p class="bh-page-subtitle">Baseado nos livros que você já leu.</p>
+                </div>
+            </div>
+            <div class="row mb-5">
+                <?php foreach ($recomendados as $livro): ?>
+                    <div class="col-lg-2 col-md-4 col-sm-6 mb-4">
+                        <div class="card bh-card h-100">
+                            <?php if (!empty($livro['imagem_capa'])): ?>
+                                <img src="../public/uploads/<?php echo htmlspecialchars($livro['imagem_capa']); ?>"
+                                    class="card-img-top" style="height:180px;object-fit:cover;" alt="Capa">
+                            <?php else: ?>
+                                <div class="bg-secondary text-white d-flex align-items-center justify-content-center" style="height:180px;">
+                                    Sem Capa
+                                </div>
+                            <?php endif; ?>
+                            <div class="card-body d-flex flex-column p-2">
+                                <h6 class="fw-semibold mb-1 small"><?php echo htmlspecialchars($livro['titulo']); ?></h6>
+                                <small class="text-muted mb-1"><?php echo htmlspecialchars($livro['autor_nome']); ?></small>
+                                <?php if ((int) $livro['avaliacao_total'] > 0): ?>
+                                    <small class="text-muted">
+                                        <i class="fa-solid fa-star" style="color:#f5b301;"></i>
+                                        <?php echo number_format((float) $livro['avaliacao_media'], 1, ',', '.'); ?>
+                                    </small>
+                                <?php endif; ?>
+                            </div>
+                        </div>
+                    </div>
+                <?php endforeach; ?>
+            </div>
+            <hr class="mb-5">
+        <?php endif; ?>
+
         <div class="row mb-4">
             <div class="col">
                 <h1 class="h3 bh-page-title">Catálogo do Acervo</h1>
                 <p class="bh-page-subtitle">Consulte os livros disponíveis na biblioteca.</p>
             </div>
         </div>
-
-        <?php if (isset($_SESSION['mensagem_reserva'])): ?>
-            <div class="alert alert-<?php echo htmlspecialchars($_SESSION['mensagem_reserva']['tipo']); ?> alert-dismissible fade show" role="alert">
-                <?php
-                echo htmlspecialchars($_SESSION['mensagem_reserva']['texto']);
-                unset($_SESSION['mensagem_reserva']);
-                ?>
-                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-            </div>
-        <?php endif; ?>
 
         <form action="portal.php" method="GET" class="row g-2 mb-4 align-items-end">
             <div class="col-md-4">
@@ -164,6 +229,15 @@ require_once __DIR__ . "/../src/Helpers/Csrf.php";
                                 <h6 class="fw-semibold mb-1"><?php echo htmlspecialchars($livro['titulo']); ?></h6>
                                 <small class="text-muted mb-2"><?php echo htmlspecialchars($livro['autor_nome']); ?></small>
                                 <span class="badge bg-secondary align-self-start mb-2"><?php echo htmlspecialchars($livro['categoria_nome']); ?></span>
+                                <?php if ((int) $livro['avaliacao_total'] > 0): ?>
+                                    <small class="text-muted mb-2">
+                                        <i class="fa-solid fa-star" style="color:#f5b301;"></i>
+                                        <?php echo number_format((float) $livro['avaliacao_media'], 1, ',', '.'); ?>
+                                        <span class="text-muted">(<?php echo (int) $livro['avaliacao_total']; ?>)</span>
+                                    </small>
+                                <?php else: ?>
+                                    <small class="text-muted mb-2">Sem avaliações</small>
+                                <?php endif; ?>
                                 <div class="mt-auto">
                                     <?php if ((int) $livro['exemplares_disponiveis'] > 0): ?>
                                         <span class="badge" style="background-color: var(--bh-success);">Disponível</span>
@@ -186,11 +260,12 @@ require_once __DIR__ . "/../src/Helpers/Csrf.php";
                     </div>
                 <?php endforeach; ?>
             </div>
+            <?php include __DIR__ . '/../includes/paginacao.php'; ?>
         <?php endif; ?>
 
         <hr class="my-5">
 
-        <div class="row mb-3">
+        <div class="row mb-3" id="minhas-reservas">
             <div class="col">
                 <h2 class="h4 bh-page-title">Minhas Reservas</h2>
                 <p class="bh-page-subtitle">Livros esgotados que você está aguardando na fila.</p>
@@ -264,6 +339,7 @@ require_once __DIR__ . "/../src/Helpers/Csrf.php";
                                 <th>Emprestado em</th>
                                 <th>Devolução prevista</th>
                                 <th class="text-center">Situação</th>
+                                <th class="text-center">Avaliação</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -280,6 +356,11 @@ require_once __DIR__ . "/../src/Helpers/Csrf.php";
                                         <?php else: ?>
                                             <span class="badge" style="background-color: var(--bh-success);">Em dia</span>
                                         <?php endif; ?>
+                                    </td>
+                                    <td class="text-center">
+                                        <a href="avaliar.php?livro_id=<?php echo (int) $emp['livro_id']; ?>" class="btn btn-sm btn-outline-secondary">
+                                            <i class="fa-solid fa-star"></i> Avaliar
+                                        </a>
                                     </td>
                                 </tr>
                             <?php endforeach; ?>

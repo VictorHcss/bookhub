@@ -27,7 +27,12 @@ $filtros = [
     'status' => $_GET['status'] ?? '',
 ];
 
-$livros = $controller->listarLivros($filtros);
+$porPagina = 12;
+$pagina = max(1, (int) ($_GET['pagina'] ?? 1));
+
+$livros = $controller->listarLivros($filtros, $pagina, $porPagina);
+$totalLivros = $controller->contarLivros($filtros);
+$totalPaginas = max(1, (int) ceil($totalLivros / $porPagina));
 $autores = $controller->listarAutoresAux();
 $categorias = $controller->listarCategoriasAux();
 
@@ -46,20 +51,10 @@ include __DIR__ . '/../includes/header.php';
     </div>
 </div>
 
-<?php if (isset($_SESSION['mensagem_livro'])): ?>
-    <div class="alert alert-<?php echo htmlspecialchars($_SESSION['mensagem_livro']['tipo']); ?> alert-dismissible fade show" role="alert">
-        <?php
-        echo htmlspecialchars($_SESSION['mensagem_livro']['texto']);
-        unset($_SESSION['mensagem_livro']);
-        ?>
-        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-    </div>
-<?php endif; ?>
-
 <div class="card bh-card p-4 mb-4">
     <h5 class="card-title mb-4 fw-semibold">Cadastrar Nova Obra</h5>
 
-    <form action="livros.php" method="POST" enctype="multipart/form-data">
+    <form action="livros.php" method="POST" enctype="multipart/form-data" id="formCadastrarLivro">
         <?php echo Csrf::field(); ?>
         <input type="hidden" name="acao" value="cadastrar">
 
@@ -136,7 +131,10 @@ include __DIR__ . '/../includes/header.php';
             </div>
         </div>
 
-        <button type="submit" class="btn btn-bh-primary">Salvar Livro no Acervo</button>
+        <button type="submit" class="btn btn-bh-primary" id="btnSalvarLivro">
+            <span class="spinner-border spinner-border-sm me-1 d-none" id="spinnerSalvarLivro" role="status" aria-hidden="true"></span>
+            <span id="textoSalvarLivro">Salvar Livro no Acervo</span>
+        </button>
     </form>
 </div>
 
@@ -206,8 +204,11 @@ include __DIR__ . '/../includes/header.php';
     <?php if (empty($livros)): ?>
         <p class="text-muted text-center py-4">Nenhum livro encontrado com os filtros selecionados.</p>
     <?php else: ?>
+        <p class="text-muted small mb-3">
+            Mostrando <?php echo count($livros); ?> de <?php echo $totalLivros; ?> livro(s) — página <?php echo $pagina; ?> de <?php echo $totalPaginas; ?>
+        </p>
         <div class="table-responsive">
-            <table class="table table-hover table-bh align-middle">
+            <table class="table table-hover table-bh align-middle bh-table-mobile-cards">
                 <thead>
                     <tr>
                         <th style="width:80px;">Capa</th>
@@ -222,7 +223,7 @@ include __DIR__ . '/../includes/header.php';
                 <tbody>
                     <?php foreach ($livros as $livro): ?>
                         <tr>
-                            <td>
+                            <td data-label="Capa">
                                 <?php if (!empty($livro['imagem_capa'])): ?>
                                     <img src="../public/uploads/<?php echo htmlspecialchars($livro['imagem_capa']); ?>"
                                         alt="Capa" class="img-thumbnail" style="max-height:70px; max-width:60px; object-fit:cover;">
@@ -232,16 +233,16 @@ include __DIR__ . '/../includes/header.php';
                                     </div>
                                 <?php endif; ?>
                             </td>
-                            <td>
+                            <td data-label="Título">
                                 <strong><?php echo htmlspecialchars($livro['titulo']); ?></strong>
                                 <?php if (!empty($livro['subtitulo'])): ?>
                                     <br><small class="text-muted"><?php echo htmlspecialchars($livro['subtitulo']); ?></small>
                                 <?php endif; ?>
                             </td>
-                            <td><code class="text-dark"><?php echo htmlspecialchars($livro['isbn']); ?></code></td>
-                            <td><?php echo htmlspecialchars($livro['autor_nome']); ?></td>
-                            <td><span class="badge bg-secondary"><?php echo htmlspecialchars($livro['categoria_nome']); ?></span></td>
-                            <td class="text-center">
+                            <td data-label="ISBN"><code class="text-dark"><?php echo htmlspecialchars($livro['isbn']); ?></code></td>
+                            <td data-label="Autor"><?php echo htmlspecialchars($livro['autor_nome']); ?></td>
+                            <td data-label="Categoria"><span class="badge bg-secondary"><?php echo htmlspecialchars($livro['categoria_nome']); ?></span></td>
+                            <td class="text-center" data-label="Disponibilidade">
                                 <?php if ((int) $livro['exemplares_disponiveis'] > 0): ?>
                                     <span class="badge" style="background-color: var(--bh-success);">
                                         <?php echo (int) $livro['exemplares_disponiveis']; ?> de <?php echo (int) $livro['quantidade_exemplares']; ?> livres
@@ -250,7 +251,10 @@ include __DIR__ . '/../includes/header.php';
                                     <span class="badge bg-danger">Todos emprestados</span>
                                 <?php endif; ?>
                             </td>
-                            <td class="text-center">
+                            <td class="text-center" data-label="Ações">
+                                <a href="etiquetas_qr.php?livro_id=<?php echo (int) $livro['id']; ?>" class="btn btn-sm btn-outline-secondary" title="Gerar etiquetas QR Code">
+                                    <i class="fa-solid fa-qrcode"></i>
+                                </a>
                                 <form action="livros.php" method="POST" style="display:inline;" onsubmit="return confirm('Deseja remover esta obra?');">
                                     <?php echo Csrf::field(); ?>
                                     <input type="hidden" name="acao" value="excluir">
@@ -265,8 +269,20 @@ include __DIR__ . '/../includes/header.php';
                 </tbody>
             </table>
         </div>
+        <?php include __DIR__ . '/../includes/paginacao.php'; ?>
     <?php endif; ?>
 </div>
+
+<script>
+    // Mostra um spinner e trava o botão durante o envio do formulário de
+    // cadastro — o upload da capa pode levar alguns segundos, e sem isso
+    // parece que nada está acontecendo (e às vezes a pessoa clica de novo).
+    document.getElementById('formCadastrarLivro').addEventListener('submit', function () {
+        document.getElementById('btnSalvarLivro').disabled = true;
+        document.getElementById('spinnerSalvarLivro').classList.remove('d-none');
+        document.getElementById('textoSalvarLivro').textContent = 'Enviando...';
+    });
+</script>
 
 <?php include __DIR__ . '/../includes/footer.php'; ?>
 

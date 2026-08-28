@@ -8,6 +8,7 @@ require_once __DIR__ . "/../Models/Emprestimo.php";
 require_once __DIR__ . "/../Models/Livro.php";
 require_once __DIR__ . "/../Models/Usuario.php";
 require_once __DIR__ . "/../Helpers/Csrf.php";
+require_once __DIR__ . "/../Helpers/Auditoria.php";
 
 class EmprestimoController
 {
@@ -67,6 +68,7 @@ class EmprestimoController
                 } else {
                     try {
                         if ($this->emprestimoModel->registrar($livroId, $usuarioId)) {
+                            Auditoria::registrar('emprestar', 'emprestimos', $livroId, "Registrou empréstimo do livro #{$livroId} para o leitor #{$usuarioId}");
                             $_SESSION['mensagem_emprestimo'] = ["tipo" => "success", "texto" => "Empréstimo registrado com sucesso! Devolução prevista em 14 dias."];
                         } else {
                             $_SESSION['mensagem_emprestimo'] = ["tipo" => "danger", "texto" => "Erro ao registrar o empréstimo."];
@@ -80,6 +82,7 @@ class EmprestimoController
             if ($acao === 'devolver') {
                 $id = (int) ($_POST['id'] ?? 0);
                 if (!empty($id) && $this->emprestimoModel->devolver($id)) {
+                    Auditoria::registrar('devolver', 'emprestimos', $id, "Registrou devolução do empréstimo #{$id}");
                     $_SESSION['mensagem_emprestimo'] = ["tipo" => "success", "texto" => "Devolução registrada com sucesso!"];
                 } else {
                     $_SESSION['mensagem_emprestimo'] = ["tipo" => "danger", "texto" => "Erro ao registrar a devolução."];

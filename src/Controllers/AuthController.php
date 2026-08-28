@@ -7,6 +7,7 @@ if (session_status() === PHP_SESSION_NONE) {
 require_once __DIR__ . '/../../config/connect.php';
 require_once __DIR__ . '/../Models/Usuario.php';
 require_once __DIR__ . '/../Helpers/Csrf.php';
+require_once __DIR__ . '/../Helpers/Auditoria.php';
 
 class AuthController
 {
@@ -47,6 +48,8 @@ class AuthController
                 $_SESSION['user_perfil'] = $resultado['perfil'];
                 unset($_SESSION['erro_login']);
 
+                Auditoria::registrar('login', 'usuarios', (int) $resultado['id'], 'Login bem-sucedido');
+
                 if ($resultado['perfil'] === 'administrador' || $resultado['perfil'] === 'bibliotecario') {
                     header("Location: ../views/dashboard.php");
                 } else {
@@ -54,10 +57,12 @@ class AuthController
                 }
                 exit();
             } elseif ($resultado === "inativo") {
+                Auditoria::registrar('login_falhou', 'usuarios', null, "Tentativa de login em conta inativa ({$email})");
                 $_SESSION['erro_login'] = "Sua conta está inativa. Entre em contato com o administrador.";
                 header("Location: ../public/login.php");
                 exit();
             } else {
+                Auditoria::registrar('login_falhou', 'usuarios', null, "E-mail ou senha incorretos ({$email})");
                 $_SESSION['erro_login'] = "E-mail ou senha incorretos.";
                 header("Location: ../public/login.php");
                 exit();
@@ -97,6 +102,8 @@ class AuthController
 
                 try {
                     if ($this->usuarioModel->cadastrar()) {
+                        $novoId = (int) $this->db->lastInsertId();
+                        Auditoria::registrar('cadastrar', 'usuarios', $novoId, "Autocadastro de leitor: {$nome} ({$email})");
                         $_SESSION['sucesso_cadastro'] = "Conta criada com sucesso! Faça login para continuar.";
                         header("Location: ../public/login.php");
                         exit();
@@ -113,6 +120,46 @@ class AuthController
             }
 
             header("Location: ../public/cadastro.php");
+            exit();
+        }
+    }
+
+    public function processarAlterarSenha()
+    {
+        if ($_SERVER["REQUEST_METHOD"] == "POST") {
+            if (!Csrf::validate($_POST['csrf_token'] ?? null)) {
+                $_SESSION['mensagem_senha'] = ["tipo" => "danger", "texto" => "Sessão expirada. Tente novamente."];
+                header("Location: ../views/senha.php");
+                exit();
+            }
+
+            $userId = (int) ($_SESSION['user_id'] ?? 0);
+            $senhaAtual = $_POST['senha_atual'] ?? '';
+            $novaSenha = $_POST['nova_senha'] ?? '';
+            $confirmarSenha = $_POST['confirmar_senha'] ?? '';
+
+            $usuario = $userId ? $this->usuarioModel->buscarPorId($userId) : false;
+
+            if (empty($senhaAtual) || empty($novaSenha) || empty($confirmarSenha)) {
+                $_SESSION['mensagem_senha'] = ["tipo" => "danger", "texto" => "Preencha todos os campos."];
+            } elseif (!$usuario || !password_verify($senhaAtual, $usuario['senha'])) {
+                $_SESSION['mensagem_senha'] = ["tipo" => "danger", "texto" => "Senha atual incorreta."];
+            } elseif (strlen($novaSenha) < 6) {
+                $_SESSION['mensagem_senha'] = ["tipo" => "danger", "texto" => "A nova senha deve ter pelo menos 6 caracteres."];
+            } elseif ($novaSenha !== $confirmarSenha) {
+                $_SESSION['mensagem_senha'] = ["tipo" => "danger", "texto" => "A confirmação não coincide com a nova senha."];
+            } elseif (password_verify($novaSenha, $usuario['senha'])) {
+                $_SESSION['mensagem_senha'] = ["tipo" => "danger", "texto" => "A nova senha deve ser diferente da senha atual."];
+            } else {
+                if ($this->usuarioModel->atualizarSenha($userId, $novaSenha)) {
+                    Auditoria::registrar('alterar_senha', 'usuarios', $userId, "Usuário alterou a própria senha");
+                    $_SESSION['mensagem_senha'] = ["tipo" => "success", "texto" => "Senha alterada com sucesso!"];
+                } else {
+                    $_SESSION['mensagem_senha'] = ["tipo" => "danger", "texto" => "Erro ao alterar a senha. Tente novamente."];
+                }
+            }
+
+            header("Location: ../views/senha.php");
             exit();
         }
     }
